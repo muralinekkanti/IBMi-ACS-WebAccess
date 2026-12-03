@@ -1,0 +1,19 @@
+{
+  "name": "ibmi-web-gateway",
+  "version": "2.0.0",
+  "description": "Enterprise Multi-Tenant Web Gateway for IBM i (ACS, Navigator, VS Code, Browser) with Linux-Native RBAC and Dynamic Tool Catalog",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test tests/**/*.test.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "ejs": "^3.1.10",
+    "express": "^4.19.2",
+    "http-proxy": "^1.18.1",
+    "ws": "^8.17.0"
+  }
+}

@@ -1,0 +1,189 @@
+# IBM i Enterprise Web Gateway for IBM PowerVS
+
+A **zero-client, multi-tenant browser workspace and security gateway** for **IBM i** running on **Linux on Power (`ppc64le` — CentOS Stream 9 / RHEL 9)** in **IBM Cloud PowerVS**.
+
+End users open a single corporate HTTPS URL in any modern browser to access **IBM Access Client Solutions (ACS / 5250)**, **IBM Navigator for i**, **VS Code (`code-server` with Code for IBM i, DB2i & RPGLE)**, and an **isolated Linux Web Browser** across **multiple IBM i LPARs** — with zero desktop software installation, zero VPN client on endpoints, and full isolation per user.
+
+---
+
+## Architecture Overview
+
+```mermaid
+flowchart LR
+    User["End-User Browser<br/>(HTTPS / WSS)"]
+    IdP["Microsoft Entra ID / Okta<br/>(OIDC PKCE + Groups)"]
+    DNS["Enterprise Internal DNS<br/>& Corporate Load Balancer / TLS"]
+
+    subgraph PowerVS["IBM Cloud PowerVS Workspace (ppc64le)"]
+        subgraph GW["Linux Web Gateway LPAR (Non-Root: gwadmin)"]
+            Node["Node.js v24 Enterprise Gateway<br/>• Express Portal & /admin Console<br/>• Pure Node.js VNC Bridge (ws + net)<br/>• Session-Aware Navigator Proxy<br/>• Periodic Update Checker"]
+            ACS["user-acs@&lt;user&gt;<br/>Xvnc + Openbox + IBM ACS<br/>(127.0.0.1:5910+offset)"]
+            VSC["user-vscode@&lt;user&gt;<br/>code-server + Code for IBM i<br/>(127.0.0.1:8400+offset)"]
+            BRW["user-browser@&lt;user&gt;<br/>Xvnc + Firefox (Lazy-Loaded)<br/>(127.0.0.1:5920+offset)"]
+            Node --> ACS
+            Node --> VSC
+            Node --> BRW
+        end
+
+        subgraph PrivateNet["Private PowerVS Subnet"]
+            LPAR1["IBM i LPAR 1<br/>(5250 / SSH:22 / Navigator:2002)"]
+            LPAR2["IBM i LPAR 2<br/>(5250 / SSH:22 / Navigator:2002)"]
+        end
+    end
+
+    User --> DNS --> Node
+    User <--> IdP
+    Node <--> IdP
+    ACS --> PrivateNet
+    VSC --> PrivateNet
+    BRW --> PrivateNet
+    Node -->|Dynamic /Navigator Proxy| PrivateNet
+```
+
+---
+
+## Key Capabilities
+
+### 1. Clientless IBM i Workspace (4 Unified Tabs)
+* **IBM Access Client Solutions (ACS)**: Runs per-user `Xvnc` + `openbox` + `acsbundle.jar` streamed over a **100% pure Node.js WebSocket-to-TCP VNC bridge** ([vncBridge.js](gateway/src/proxies/vncBridge.js)) and static **noVNC** — **no `python3-websockify` required**.
+* **IBM Navigator for i**: Session-aware reverse proxy supporting live switching across multiple IBM i LPARs while preserving the native `/Navigator/` path.
+* **VS Code in Browser (`code-server`)**: Compiled natively for `ppc64le` with pre-seeded **Code for IBM i**, **DB2 for i**, **RPGLE Language Tools**, **IBM i Bob**, and **IBM i Testing** extensions, plus per-user writable extension directories.
+* **Isolated Linux Browser (Firefox)**: Lazy-loaded on tab click (`lazyLoad: true`) to conserve memory and allow secure access to internal IBM i web interfaces.
+
+### 2. Multi-LPAR Management & Switcher
+* Externalized LPAR inventory stored in `/opt/ibmi-web-console/lpars.json` and managed live in **`/admin` → IBM i LPARs**.
+* Supports **per-LPAR RBAC** (`allowedRoles`) so different teams see only their entitled IBM i partitions.
+* Top navbar **LPAR Switcher** dynamically switches **IBM Navigator for i** per user session, while **IBM ACS** and **VS Code** automatically seed all entitled LPARs on launch.
+
+### 3. Enterprise Authentication, RBAC & Separation of Duties
+* **Single Active Authentication Method** (`/admin` → **Identity & SSO**): Choose strictly one active workspace login method — **Microsoft Entra ID / AD (OIDC + PKCE `S256`)**, **Okta (OIDC + PKCE `S256`)**, or **Local Linux OS Accounts**.
+* **JIT Sandbox Auto-Provisioning**: On first Entra ID / Okta login, the gateway maps external IdP group claims/GUIDs to Linux `gw-*` groups and auto-creates an unprivileged, passwordless Linux sandbox user (`usermod -L`).
+* **Per-Role ACS Feature Profiles**: Enforce IBM ACS `-Dcom.ibm.iaccess.IncludeComps` per role (`Full ACS`, `5250 + System Config Only`, `5250 + Printer Output`, `5250 + Data Transfer`, etc.).
+* **Strict Separation of Duties**: `gw-admin` accounts can access `/admin` only and are blocked from workspace tools; workspace roles are blocked from `/admin`.
+
+### 4. Least-Privilege Non-Root Execution
+* The Node.js gateway service runs as a dedicated **non-root Linux user** (`gateway_admin_user`, default `gwadmin`, member of `gw-admin`) provisioned via Terraform variables — **never as `root`**.
+* Binds HTTPS port `443` via systemd `AmbientCapabilities=CAP_NET_BIND_SERVICE`.
+* Uses locked-down root-owned OS helpers (`/usr/local/libexec/ibmi-gw-auth`, `/usr/local/libexec/ibmi-gw-list-users`) and a tightly scoped `/etc/sudoers.d/ibmi-web-gateway` allowlist (restricted to `gw-*` groups, `user-*` systemd sandboxes, and whitelisted catalog scripts — blanket root `sudo` is denied).
+* System/service accounts (`root`, `sa`, `cloud-user`, and `gwadmin`) are hidden from the Admin **Linux Users** screen and protected against UI modification.
+
+### 5. App Catalog, Periodic Update Checker & One-Click Upgrades
+* Automatic **24-hour background update check** (plus a manual **Check for Updates Now** button) compares installed versions of `code-server`, `Firefox`, `Java 17`, `TigerVNC`, `noVNC`, and `IBM Bob` against OS/upstream repositories.
+* Surfaces an amber update badge directly on the **App Catalog (Blueprints)** tab and supports one-click **`Upgrade Software`** with live streaming logs and audit trails.
+
+---
+
+## Repository Structure
+
+```text
+.
+├── README.md
+├── deploy_gateway.sh              # Packages, tests, seeds bootstrap_assets/, and deploys gateway/ via SSH
+├── docs/
+│   └── ARCHITECTURE.md            # Deep-dive technical & security architecture guide
+├── terraform/
+│   ├── main.tf                    # PowerVS Linux Gateway LPAR definition
+│   ├── variables.tf               # Parameterized sizing, networking, and non-root admin credentials
+│   ├── terraform.tfvars.example   # Safe placeholder template (copy to git-ignored terraform.tfvars)
+│   ├── cloud-init.sh              # Automated ppc64le bootstrap (Node 24, Xvnc, noVNC, Java 17, code-server, sudoers)
+│   ├── outputs.tf                 # Provisioned instance ID & network IPs
+│   └── provider.tf                # IBM Cloud Terraform provider config
+└── gateway/
+    ├── package.json               # Production dependencies (express, ejs, http-proxy, ws)
+    ├── .env.example               # Optional environment overrides
+    ├── catalog/                   # Curated ppc64le install & upgrade blueprints (acs, vscode, browser, bob)
+    ├── public/                    # Portal & Admin Console frontend JS/CSS
+    ├── src/
+    │   ├── index.js               # HTTP/HTTPS entrypoint + WebSocket upgrade & periodic update scheduler
+    │   ├── app.js                 # Express app, auth guards, static noVNC serving, scoped body parsers
+    │   ├── config/                # Environment & TLS certificate loader
+    │   ├── middleware/            # Auth guards, client context, brute-force rate limiter
+    │   ├── proxies/               # Pure Node.js VNC bridge (vncBridge.js), Navigator & dynamic HTTP/WS proxies
+    │   ├── routes/                # Auth/OIDC, Workspace Portal, Reverse Proxy, and Admin Control Plane APIs
+    │   ├── services/              # RBAC, LPAR Registry, Tool Registry, AuthConfig, OIDC, SandboxManager, UpdateChecker
+    │   └── views/                 # EJS templates (login, admin-login, portal, admin-dashboard)
+    └── tests/                     # Built-in Node.js test suite (node --test)
+```
+
+---
+
+## Quickstart Deployment
+
+### Prerequisites
+* **IBM Cloud PowerVS Workspace** with a **CentOS Stream 9** or **RHEL 9 (`ppc64le`)** image, an SSH key pair, and private subnet connectivity to your IBM i LPAR(s).
+* **Terraform >= 1.5** and **Node.js >= 20** on your deployment workstation.
+* **Licensed IBM Access Client Solutions (`acsbundle.jar`)** downloaded from IBM Entitled Systems Support (ESS).
+
+### 1. Configure Terraform Variables
+Copy the example template and fill in your IBM Cloud / PowerVS IDs and a strong password for the non-root Linux gateway admin account:
+
+```bash
+cp terraform/terraform.tfvars.example terraform/terraform.tfvars
+# Edit terraform/terraform.tfvars (git-ignored — never commit this file)
+```
+
+### 2. Provision the PowerVS Linux Gateway LPAR
+```bash
+cd terraform
+terraform init
+terraform plan
+terraform apply
+```
+
+Wait for `cloud-init` to complete (installs Node.js 24, `Xvnc`, `openbox`, static `noVNC`, `Java 17`, `Firefox`, `code-server`, 4 GB swap, cgroup memory limits, `gw-*` groups, and least-privilege sudoers):
+```bash
+GATEWAY_IP=$(terraform output -raw public_ip)
+ssh -i ~/.ssh/<your-key> root@"$GATEWAY_IP" 'cloud-init status --wait'
+```
+
+### 3. Stage Licensed IBM ACS & Optional Seed Configs
+Create a local git-ignored `bootstrap_assets/` directory at the project root:
+```bash
+mkdir -p bootstrap_assets
+cp /path/to/acsbundle.jar bootstrap_assets/acsbundle.jar
+# Optional: pre-seed bootstrap_assets/lpars.json, roles.json, or auth.json
+```
+
+### 4. Deploy the Node.js Gateway
+```bash
+cd ..
+./deploy_gateway.sh "$GATEWAY_IP"
+```
+`deploy_gateway.sh` automatically runs the local unit test suite, uploads `bootstrap_assets/` if missing on the VM, configures the non-root `gwadmin` systemd service with `CAP_NET_BIND_SERVICE`, and verifies `GET /healthz`.
+
+### 5. Configure Enterprise Ingress, SSO & LPARs
+1. Point your **corporate internal DNS / Load Balancer** (with your corporate CA TLS certificate) to the gateway VM (`:443` or `:8080`), e.g. `https://ibmi-gateway.corp.internal`.
+2. Open `https://<your-gateway-domain>/admin` and sign in with the Linux `gateway_admin_user` / `gateway_admin_password` configured in `terraform.tfvars`.
+3. Under **IBM i LPARs**, add your IBM i partitions (`host`, Navigator port `2002`, SSH port `22`, and optional role restrictions).
+4. Under **Identity & SSO**, configure **Microsoft Entra ID** or **Okta** (register `https://<your-gateway-domain>/auth/oidc/<provider>/callback` in your IdP) and map IdP group names/GUIDs under **Roles & Groups**.
+
+---
+
+## Sizing Guidelines (Linux Gateway LPAR on PowerVS)
+
+| Workload / User Persona | Memory per Active User | CPU Share per Active User |
+|---|---|---|
+| **Base Linux Gateway OS + Node.js** | `~1.0 – 1.5 GB` | `0.25 core` |
+| **Business User** (5250 / Restricted ACS only) | `~350 – 500 MB` | `0.05 – 0.10 core` |
+| **Support User** (Full ACS + Navigator + lazy Firefox) | `~600 MB` (`+1.0 GB` when Browser tab opened) | `0.15 – 0.25 core` |
+| **Developer** (Full ACS + VS Code + Navigator + lazy Firefox) | `~1.2 – 2.0 GB` | `0.25 – 0.50 core` |
+
+* **PoC / Small Team (1–4 concurrent users)**: `0.5 shared cores`, `8 GB RAM`, `4 GB swap` (default in `terraform/variables.tf`).
+* **Production Team (10–25 concurrent users)**: `2–4 shared cores`, `32–64 GB RAM`, `120–250 GB` Tier 3/Tier 1 storage.
+
+---
+
+## Running Unit Tests
+
+```bash
+cd gateway
+npm install
+npm test
+```
+
+All services (`AuthConfigService`, `OidcService`, `RbacService`, `LparRegistry`, `ToolRegistry`, `SandboxManager`, `RateLimiter`, `UpdateChecker`, and `vncBridge`) are covered by Node.js's built-in test runner (`node --test`).
+
+---
+
+## Further Documentation
+* [Architecture & Security Deep Dive](docs/ARCHITECTURE.md)

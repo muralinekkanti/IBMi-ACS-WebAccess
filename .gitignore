@@ -1,0 +1,23 @@
+.DS_Store
+__pycache__/
+*.pyc
+*.bak
+*.bak/
+
+# Local provisioning assets (licensed ACS binary & runtime SSO/RBAC secrets)
+bootstrap_assets/
+
+# Personal/PoC helper scripts & local runbooks (excluded from public repo)
+temp/
+local_docs/
+
+# Node.js
+**/node_modules/
+**/package-lock.json
+**/.env
+
+# Terraform local cache, state, and account-specific tfvars
+**/.terraform/
+*.tfstate
+*.tfstate.backup
+terraform/terraform.tfvars

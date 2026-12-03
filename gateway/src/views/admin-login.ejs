@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin Sign In &mdash; IBM i Web Gateway</title>
+  <link rel="stylesheet" href="/public/css/auth.css">
+</head>
+<body>
+  <div class="login-card admin-theme">
+    <div class="brand-header">
+      <span class="admin-badge">Security, RBAC, SSO &amp; Tool Administration</span>
+      <h1 class="brand-title">Admin Console</h1>
+      <div class="brand-sub">Sign in with your Linux administrator account (<code><%= typeof adminRoleGroup !== 'undefined' ? adminRoleGroup : 'gw-admin' %></code>)</div>
+    </div>
+
+    <% if (errorCode === '1') { %>
+      <div class="error-box">Invalid administrator credentials.</div>
+    <% } else if (errorCode === 'norole') { %>
+      <div class="error-box">Account is not assigned to an administrator role.</div>
+    <% } %>
+
+    <% const method = typeof activeMethod !== 'undefined' ? activeMethod : 'local'; %>
+    <% if (method === 'okta' || method === 'entra') { %>
+      <div class="sso-stack">
+        <% if (method === 'okta') { %>
+          <a href="/auth/oidc/okta" class="btn-sso btn-okta">Admin Sign in with Okta</a>
+        <% } else { %>
+          <a href="/auth/oidc/entra" class="btn-sso btn-entra">Admin Sign in with Microsoft Entra ID / AD</a>
+        <% } %>
+      </div>
+      <div class="divider">or Linux administrator account</div>
+    <% } %>
+
+    <form method="POST" action="/admin/login">
+      <div class="form-group">
+        <label for="username">Linux Admin Username</label>
+        <input type="text" id="username" name="username" required autofocus autocomplete="username" placeholder="Enter Linux admin username">
+      </div>
+      <div class="form-group">
+        <label for="password">Password</label>
+        <input type="password" id="password" name="password" required autocomplete="current-password" placeholder="••••••••••••">
+      </div>
+      <button type="submit" class="btn-submit">Enter Admin Console</button>
+    </form>
+
+    <div class="switch-link">
+      <a href="/login">&larr; Switch to User Sign In (/login)</a>
+    </div>
+    <div class="footer-text">Restricted System Administration Area</div>
+  </div>
+</body>
+</html>

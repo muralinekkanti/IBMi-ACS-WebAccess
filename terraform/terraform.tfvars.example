@@ -1,0 +1,28 @@
+# ==============================================================================
+# Example Terraform Variables for IBM i Enterprise Web Gateway on PowerVS
+# Copy this file to terraform.tfvars (git-ignored) and fill in your values.
+# ==============================================================================
+
+ibmcloud_api_key     = "<YOUR_IBM_CLOUD_API_KEY>"
+ibmcloud_region      = "us-south"
+power_zone           = "dal12"
+resource_group_name  = "<YOUR_RESOURCE_GROUP>"
+power_workspace_guid = "<YOUR_POWERVS_WORKSPACE_GUID>"
+
+vm_name      = "ibmi-web-gateway"
+image_id     = "<YOUR_CENTOS_STREAM_9_OR_RHEL9_IMAGE_ID>"
+sys_type     = "s1122"
+processors   = "0.5"
+memory       = "8"
+proc_type    = "shared"
+storage_pool = "<YOUR_POWERVS_STORAGE_POOL>"
+storage_tier = "tier3"
+ssh_key_name = "<YOUR_POWERVS_SSH_KEY_NAME>"
+
+public_network_id  = "<YOUR_FRONTEND_OR_PUBLIC_SUBNET_ID>"
+private_network_id = "<YOUR_PRIVATE_IBMI_SUBNET_ID>"
+ibmi_target_ip     = "192.168.1.100"
+
+# Dedicated non-root Linux admin & service account (member of gw-admin)
+gateway_admin_user     = "gwadmin"
+gateway_admin_password = "<CHANGE_ME_STRONG_PASSWORD>"

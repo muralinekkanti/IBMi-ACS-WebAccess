@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>IBM i Gateway &mdash; Admin, RBAC &amp; Tool Console</title>
+  <link rel="stylesheet" href="/public/css/admin.css">
+</head>
+<body>
+  <header>
+    <div class="header-brand">
+      <span class="pill-admin">ADMIN ONLY (<%= adminRoleGroup %>)</span>
+      <h1>IBM i Web Gateway Control Plane</h1>
+      <span class="pill-host"><%= targetHost %></span>
+    </div>
+    <div class="header-actions">
+      <label style="font-size:12px;color:#9ca3af;cursor:pointer;">
+        <input type="checkbox" id="auto-refresh" checked> Auto-refresh
+      </label>
+      <span>Signed in as <strong><%= adminUsername %></strong></span>
+      <a href="/admin/logout" class="btn btn-danger btn-sm">Sign Out</a>
+    </div>
+  </header>
+
+  <nav class="subnav">
+    <button class="subnav-tab active" data-tab="sessions" onclick="showSection('sessions')">Sessions &amp; Audit</button>
+    <button class="subnav-tab" data-tab="lpars" onclick="showSection('lpars')">IBM i LPARs</button>
+    <button class="subnav-tab" data-tab="identity" onclick="showSection('identity')">Identity &amp; SSO</button>
+    <button class="subnav-tab" data-tab="roles" onclick="showSection('roles')">Roles &amp; Groups (<%= roleGroupPrefix %>*)</button>
+    <button class="subnav-tab" data-tab="users" onclick="showSection('users')">Linux Users</button>
+    <button class="subnav-tab" data-tab="tools" onclick="showSection('tools')">Tools &amp; Web Apps</button>
+    <button class="subnav-tab" data-tab="catalog" onclick="showSection('catalog')">App Catalog (Blueprints)<span id="badge-catalog-updates" class="tag tag-amber" style="display:none;margin-left:6px;padding:1px 6px;font-size:10px;"></span></button>
+  </nav>
+
+  <div class="container">
+    <!-- ==================== 1. SESSIONS & AUDIT ==================== -->
+    <section id="sec-sessions" class="section active">
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label">Active Sessions</div>
+          <div class="stat-value" id="stat-sessions">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Configured Roles</div>
+          <div class="stat-value" id="stat-roles">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Linux Users (UID &ge; 1000)</div>
+          <div class="stat-value" id="stat-users">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Enabled Tools</div>
+          <div class="stat-value" id="stat-tools">0</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>Live Active Sessions</h2>
+          <button class="btn btn-sm" onclick="refreshAll()">Refresh Now</button>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Session ID</th>
+              <th>User &amp; Role</th>
+              <th>Client IP &amp; Location</th>
+              <th>Device</th>
+              <th>Active Tool</th>
+              <th>Last Seen</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="sessions-tbody">
+            <tr><td colspan="7" class="empty-state">Loading active sessions...</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>Security &amp; Administration Audit Log</h2>
+          <input type="text" id="log-search" class="search-input" placeholder="Filter by user, IP, event..." oninput="filterLogs()">
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Timestamp</th>
+              <th>Session</th>
+              <th>User</th>
+              <th>IP / Location</th>
+              <th>Event</th>
+              <th>Details</th>
+            </tr>
+          </thead>
+          <tbody id="logs-tbody">
+            <tr><td colspan="6" class="empty-state">Loading audit logs...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ==================== 1A. IBM i LPAR INVENTORY ==================== -->
+    <section id="sec-lpars" class="section">
+      <div class="card">
+        <div class="card-header">
+          <h2>Add IBM i LPAR Target</h2>
+          <span style="font-size:12px;color:#9ca3af;">Externalized in <code>lpars.json</code> &mdash; powers the Portal LPAR Switcher, Navigator proxy, ACS &amp; VS Code connections.</span>
+        </div>
+        <div class="card-body">
+          <form id="create-lpar-form" onsubmit="handleCreateLpar(event)">
+            <div class="form-grid">
+              <div class="field">
+                <label>LPAR ID (slug)</label>
+                <input type="text" id="lpar-id" required placeholder="e.g. ibm-test-2, prod-ibmi" pattern="[a-z0-9][a-z0-9_-]{1,31}">
+              </div>
+              <div class="field">
+                <label>Display Name</label>
+                <input type="text" id="lpar-name" required placeholder="e.g. ibm-test-2 (QA)">
+              </div>
+              <div class="field">
+                <label>Private IP or Hostname</label>
+                <input type="text" id="lpar-host" required placeholder="e.g. 192.168.1.101">
+              </div>
+              <div class="field">
+                <label>Navigator for i Port</label>
+                <input type="number" id="lpar-nav-port" value="2002" min="1" max="65535" required>
+              </div>
+              <div class="field">
+                <label>SSH Port (VS Code)</label>
+                <input type="number" id="lpar-ssh-port" value="22" min="1" max="65535" required>
+              </div>
+              <div class="field">
+                <label>Description</label>
+                <input type="text" id="lpar-desc" placeholder="e.g. QA / Staging IBM i LPAR">
+              </div>
+            </div>
+            <div class="field" style="margin-top:14px;">
+              <label>Allowed Workspace Roles <span style="color:#9ca3af;">(leave all unchecked to allow every workspace role)</span></label>
+              <div id="new-lpar-roles" class="checkbox-group"></div>
+            </div>
+            <div style="margin-top:14px;display:flex;align-items:center;gap:16px;">
+              <label style="font-size:13px;color:#cbd5e1;cursor:pointer;">
+                <input type="checkbox" id="lpar-default"> Set as default LPAR
+              </label>
+              <button type="submit" class="btn btn-primary">+ Add IBM i LPAR</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>Configured IBM i LPARs</h2>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>LPAR ID &amp; Name</th>
+              <th>Host &amp; Ports</th>
+              <th>Allowed Roles</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="lpars-tbody">
+            <tr><td colspan="5" class="empty-state">Loading IBM i LPARs...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ==================== 1B. IDENTITY & SSO ==================== -->
+    <section id="sec-identity" class="section">
+      <!-- Unified User Authentication Method (Strictly ONE Active Method: Local Linux OR Entra/AD OR Okta) -->
+      <div class="card">
+        <div class="card-header">
+          <h2>User Authentication Method</h2>
+          <span id="badge-active-auth" class="tag tag-green">Active: Local Linux OS Accounts</span>
+        </div>
+        <div class="card-body">
+          <p style="margin-top:0;font-size:13px;color:#9ca3af;">
+            Select <strong>one</strong> active authentication method for workspace users. Only <strong>Local Linux OS Accounts</strong> <em>or</em> <strong>Enterprise SSO (Microsoft Entra ID / AD or Okta)</strong> can be active at a time.
+          </p>
+
+          <!-- Primary Mutual Exclusion Selector: Local Linux vs Enterprise SSO -->
+          <div class="checkbox-group" style="margin-bottom:18px;">
+            <label class="checkbox-pill" style="padding:8px 14px;font-size:13px;">
+              <input type="radio" name="authPrimaryMode" id="mode-local" value="local" onchange="onAuthModeChange('local')">
+              <strong>Local Linux OS Accounts</strong>
+            </label>
+            <label class="checkbox-pill" style="padding:8px 14px;font-size:13px;">
+              <input type="radio" name="authPrimaryMode" id="mode-sso" value="sso" onchange="onAuthModeChange('sso')">
+              <strong>Enterprise SSO (Entra / AD or Okta)</strong>
+            </label>
+          </div>
+
+          <!-- Local Linux Panel -->
+          <div id="panel-auth-local" style="padding:14px;background:#0f1623;border:1px solid #1f2937;border-radius:8px;">
+            <p style="margin:0 0 12px;font-size:13px;color:#cbd5e1;">
+              Workspace users sign in on <code>/login</code> using Linux accounts managed under the <strong>Linux Users</strong> tab. Enterprise SSO is disabled.
+            </p>
+            <button type="button" class="btn btn-primary" onclick="handleActivateLocalAuth()">Save &amp; Activate Local Linux OS Accounts</button>
+          </div>
+
+          <!-- Unified Enterprise SSO Panel (Entra/AD OR Okta) -->
+          <div id="panel-auth-sso" style="display:none;padding:16px;background:#0f1623;border:1px solid #1f2937;border-radius:8px;">
+            <form onsubmit="handleSaveSsoAuth(event)">
+              <div style="margin-bottom:14px;">
+                <div style="font-size:12px;color:#9ca3af;margin-bottom:6px;font-weight:600;">Select Identity Provider (OpenID Connect &mdash; Choose One)</div>
+                <div class="checkbox-group">
+                  <label class="checkbox-pill" style="padding:7px 14px;">
+                    <input type="radio" name="ssoProvider" id="sso-prov-entra" value="entra" onchange="onSsoProviderChange('entra')">
+                    <strong>Microsoft Entra ID / AD</strong>
+                  </label>
+                  <label class="checkbox-pill" style="padding:7px 14px;">
+                    <input type="radio" name="ssoProvider" id="sso-prov-okta" value="okta" onchange="onSsoProviderChange('okta')">
+                    <strong>Okta</strong>
+                  </label>
+                </div>
+              </div>
+
+              <div class="form-grid">
+                <div class="field">
+                  <label id="lbl-sso-endpoint">Entra Directory (Tenant) ID</label>
+                  <input type="text" id="sso-endpoint" required placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx">
+                </div>
+                <div class="field">
+                  <label id="lbl-sso-client-id">Application (Client) ID</label>
+                  <input type="text" id="sso-client-id" required placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx">
+                </div>
+                <div class="field">
+                  <label>Client Secret <span id="sso-secret-hint" style="color:#34d399;"></span></label>
+                  <input type="password" id="sso-client-secret" placeholder="Enter Client Secret">
+                </div>
+                <div class="field">
+                  <label id="lbl-sso-callback">Redirect / Callback URI (configure in Entra App)</label>
+                  <input type="text" id="sso-callback" placeholder="https://your-gateway/auth/oidc/entra/callback">
+                </div>
+                <div class="field">
+                  <label id="lbl-sso-groups-claim">Groups / Roles Claim Name</label>
+                  <input type="text" id="sso-groups-claim" value="groups">
+                </div>
+                <div class="field">
+                  <label>OIDC Scopes</label>
+                  <input type="text" id="sso-scopes" value="openid profile email">
+                </div>
+              </div>
+
+              <div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap;">
+                <button type="button" class="btn" id="btn-test-sso" onclick="handleTestSso()">Test Entra / AD Discovery</button>
+                <button type="submit" class="btn btn-primary" id="btn-save-sso">Save &amp; Activate Entra / AD SSO</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 2. ROLES & GROUPS ==================== -->
+    <section id="sec-roles" class="section">
+      <div class="card">
+        <div class="card-header">
+          <h2>Create New Role (Linux Group <code><%= roleGroupPrefix %>*</code>)</h2>
+        </div>
+        <div class="card-body">
+          <form id="create-role-form" onsubmit="handleCreateRole(event)">
+            <div class="form-grid">
+              <div class="field">
+                <label>Role Slug (auto-prefixed with <code><%= roleGroupPrefix %></code>)</label>
+                <input type="text" id="role-slug" required placeholder="e.g. qa, auditor, analyst" pattern="[a-z][a-z0-9_-]{1,20}">
+              </div>
+              <div class="field">
+                <label>Display Label</label>
+                <input type="text" id="role-label" required placeholder="e.g. QA Team">
+              </div>
+              <div class="field">
+                <label>Description</label>
+                <input type="text" id="role-desc" placeholder="Short description of role purpose">
+              </div>
+              <div class="field">
+                <label>ACS Feature Profile (Per-Role)</label>
+                <select id="role-acs-mode">
+                  <option value="full">Full ACS Suite (5250 + SQL + IFS + Transfer)</option>
+                  <option value="emulator_only">5250 Emulator + System Config Only (EMULATOR)</option>
+                  <option value="emulator_splf">5250 + Printer Output (EMULATOR,SPLF)</option>
+                  <option value="emulator_xfer">5250 + Data Transfer (EMULATOR,DATAXFER)</option>
+                  <option value="emulator_splf_xfer">5250 + Printer Output + Data Transfer</option>
+                </select>
+              </div>
+            </div>
+            <div class="field" style="margin-top:14px;">
+              <label>Entitled Tools for this Role</label>
+              <div id="new-role-tools" class="checkbox-group"></div>
+            </div>
+            <div style="margin-top:16px;">
+              <button type="submit" class="btn btn-primary">+ Create Linux Group &amp; Role</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>Gateway Roles &amp; Tool Entitlements</h2>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Linux Group</th>
+              <th>Label &amp; Description</th>
+              <th>Members</th>
+              <th>Entitled Tools</th>
+              <th>ACS Profile</th>
+              <th>External IdP Groups (Okta / Entra)</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="roles-tbody">
+            <tr><td colspan="6" class="empty-state">Loading roles...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ==================== 3. LINUX USERS ==================== -->
+    <section id="sec-users" class="section">
+      <div class="card">
+        <div class="card-header">
+          <h2>Provision New Linux User</h2>
+        </div>
+        <div class="card-body">
+          <form id="create-user-form" onsubmit="handleCreateUser(event)">
+            <div class="form-grid">
+              <div class="field">
+                <label>Linux Username</label>
+                <input type="text" id="new-user-name" required placeholder="e.g. jsmith" pattern="[a-z_][a-z0-9_.-]{0,31}">
+              </div>
+              <div class="field">
+                <label>Initial Password (min 6 chars)</label>
+                <input type="password" id="new-user-pass" required minlength="6" placeholder="••••••••">
+              </div>
+            </div>
+            <div class="field" style="margin-top:14px;">
+              <label>Assign Initial Gateway Role(s) <span style="color:#fbbf24;">(Note: <code><%= adminRoleGroup %></code> cannot be combined with workspace roles)</span></label>
+              <div id="new-user-roles" class="checkbox-group"></div>
+            </div>
+            <div style="margin-top:16px;">
+              <button type="submit" class="btn btn-primary">+ Create Linux Account &amp; Assign Role</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>Linux Accounts &amp; Role Assignments</h2>
+          <span style="font-size:12px;color:#9ca3af;">Users with no <code><%= roleGroupPrefix %>*</code> group are automatically denied web login.</span>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Username (UID)</th>
+              <th>Home Directory</th>
+              <th>Status</th>
+              <th>Assigned <code><%= roleGroupPrefix %>*</code> Role Groups</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="users-tbody">
+            <tr><td colspan="5" class="empty-state">Loading Linux users...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ==================== 4. TOOLS & WEB APPS ==================== -->
+    <section id="sec-tools" class="section">
+      <div class="card">
+        <div class="card-header">
+          <h2>Register External / Internal Web Application</h2>
+        </div>
+        <div class="card-body">
+          <form id="create-tool-form" onsubmit="handleCreateTool(event)">
+            <div class="form-grid">
+              <div class="field">
+                <label>Tool ID (slug)</label>
+                <input type="text" id="tool-id" required placeholder="e.g. nodered, httpadmin" pattern="[a-z][a-z0-9_-]{1,24}">
+              </div>
+              <div class="field">
+                <label>Tab Display Name</label>
+                <input type="text" id="tool-name" required placeholder="e.g. IBM i HTTP Admin">
+              </div>
+              <div class="field">
+                <label>Gateway URL Route</label>
+                <input type="text" id="tool-route" required placeholder="e.g. /httpadmin">
+              </div>
+              <div class="field">
+                <label>Backend Target URL</label>
+                <input type="text" id="tool-target" required placeholder="e.g. http://192.168.1.100:2001">
+              </div>
+              <div class="field">
+                <label>Description</label>
+                <input type="text" id="tool-desc" placeholder="Short description">
+              </div>
+              <div class="field">
+                <label>Strip Route Prefix When Proxying?</label>
+                <select id="tool-strip">
+                  <option value="true" selected>Yes (strip /route before forwarding)</option>
+                  <option value="false">No (forward full path as-is)</option>
+                </select>
+              </div>
+            </div>
+            <div style="margin-top:16px;">
+              <button type="submit" class="btn btn-primary">+ Register Web App Tab</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>Registered Tools &amp; Availability</h2>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Tool</th>
+              <th>Type</th>
+              <th>Route &amp; Backend</th>
+              <th>OS Status</th>
+              <th>Gateway State</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="tools-tbody">
+            <tr><td colspan="6" class="empty-state">Loading tools...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ==================== 5. CURATED APP CATALOG ==================== -->
+    <section id="sec-catalog" class="section">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>Pre-Vetted PowerVS (<code>ppc64le</code>) Software Blueprints</h2>
+            <span id="catalog-last-checked" style="font-size:12px;color:#9ca3af;">Automatic periodic check runs every 24 hours.</span>
+          </div>
+          <button class="btn btn-sm" id="btn-check-updates" onclick="checkCatalogUpdates()">Check for Updates Now</button>
+        </div>
+        <div class="card-body">
+          <div id="catalog-grid" class="catalog-grid">Loading catalog...</div>
+        </div>
+      </div>
+
+      <div class="card" id="job-log-card" style="display:none;">
+        <div class="card-header">
+          <h2 id="job-log-title">Blueprint Execution Log</h2>
+          <span id="job-log-badge" class="tag tag-amber">running</span>
+        </div>
+        <div class="card-body">
+          <pre id="job-log-output" class="log-terminal"></pre>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    window.ADMIN_CONFIG = {
+      adminUsername: <%- JSON.stringify(adminUsername) %>,
+      adminRoleGroup: <%- JSON.stringify(adminRoleGroup) %>,
+      roleGroupPrefix: <%- JSON.stringify(roleGroupPrefix) %>
+    };
+  </script>
+  <script src="/public/js/admin.js"></script>
+</body>
+</html>

@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign In &mdash; IBM i Cloud Console</title>
+  <link rel="stylesheet" href="/public/css/auth.css">
+</head>
+<body>
+  <div class="login-card">
+    <div class="brand-header">
+      <h1 class="brand-title">IBM i Web Gateway</h1>
+      <div class="brand-sub">Multi-Tenant Access Client Solutions &amp; Developer Console</div>
+      <div class="badge"><%= targetHost %></div>
+    </div>
+
+    <% if (errorCode === '1') { %>
+      <div class="error-box">Invalid username or password. Please try again.</div>
+    <% } else if (errorCode === 'norole') { %>
+      <div class="error-box">Your account has no assigned gateway role (gw-*). Contact an administrator.</div>
+    <% } else if (errorCode === 'local_disabled') { %>
+      <div class="error-box">Local Linux sign-in is disabled. Please use the active Enterprise SSO provider.</div>
+    <% } else if (errorCode === 'sso') { %>
+      <div class="error-box">SSO Sign-In Failed: <%= errorMessage || 'Authentication error' %></div>
+    <% } %>
+
+    <% const method = typeof activeMethod !== 'undefined' ? activeMethod : 'local'; %>
+
+    <% if (method === 'okta') { %>
+      <div class="sso-stack">
+        <a href="/auth/oidc/okta" class="btn-sso btn-okta">Sign in with Okta</a>
+      </div>
+      <div class="switch-link">
+        <a href="/admin/login">Administrator Sign In &rarr;</a>
+      </div>
+    <% } else if (method === 'entra') { %>
+      <div class="sso-stack">
+        <a href="/auth/oidc/entra" class="btn-sso btn-entra">Sign in with Microsoft Entra ID / AD</a>
+      </div>
+      <div class="switch-link">
+        <a href="/admin/login">Administrator Sign In &rarr;</a>
+      </div>
+    <% } else { %>
+      <form method="POST" action="/login">
+        <div class="form-group">
+          <label for="username">Username</label>
+          <input type="text" id="username" name="username" required autofocus autocomplete="username" placeholder="e.g. devuser1, testuser, admin">
+        </div>
+        <div class="form-group">
+          <label for="password">Password</label>
+          <input type="password" id="password" name="password" required autocomplete="current-password" placeholder="••••••••">
+        </div>
+        <button type="submit" class="btn-submit">Sign In</button>
+      </form>
+    <% } %>
+
+    <div class="footer-text">Protected IBM PowerVS Gateway</div>
+  </div>
+</body>
+</html>

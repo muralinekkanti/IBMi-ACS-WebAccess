@@ -1,0 +1,69 @@
+# Architecture & Security Reference
+
+This document describes the internal design, security controls, and operational model of the **IBM i Enterprise Web Gateway**.
+
+---
+
+## 1. Pure Node.js VNC Bridge (Zero `python3-websockify`)
+
+Traditional noVNC setups spawn a separate Python `websockify` process per user display. This gateway eliminates `python3-websockify` and the EPEL `novnc` RPM completely:
+
+1. **Static noVNC Serving**: [app.js](../gateway/src/app.js) serves `/usr/share/novnc` (fetched directly from official GitHub `noVNC` static releases) via `express.static(novncDir, { index: false })` mounted after authentication and `portalRoutes` so `/` is never shadowed by noVNC's `index.html`.
+2. **Native WebSocket-to-TCP Bridging**: [vncBridge.js](../gateway/src/proxies/vncBridge.js) accepts authenticated WebSocket upgrades (negotiating noVNC's `binary` subprotocol via `ws`) and opens a raw Node.js `net` TCP socket directly to the user's localhost `Xvnc` display (`127.0.0.1:<port>`).
+3. **Cold-Start Tolerance**: When a user's `Xvnc` sandbox is cold-starting (2–3 seconds), `vncBridge.js` automatically retries `ECONNREFUSED` for up to 10 seconds before closing, preventing browser 502/disconnect errors.
+
+---
+
+## 2. Deterministic Per-User Sandbox Isolation
+
+Every authenticated workspace user maps to an unprivileged Linux user (`UID >= 1000`) with deterministic localhost-only ports (`offset = UID - 1000`):
+
+| Tool | Systemd Template | Localhost Port | Resource Limits (`memory.conf`) | Startup Behavior |
+|---|---|---|---|---|
+| **IBM ACS** | `user-acs@<user>` | `127.0.0.1:5910 + offset` (Xvnc `:10+offset`) | `MemoryHigh=800M` / `MemoryMax=1000M` | Eager on login |
+| **VS Code** | `user-vscode@<user>` | `127.0.0.1:8400 + offset` (`code-server`) | `MemoryHigh=800M` / `MemoryMax=1000M` | Eager on login |
+| **Web Browser** | `user-browser@<user>` | `127.0.0.1:5920 + offset` (Xvnc `:20+offset`) | `MemoryHigh=1000M` / `MemoryMax=1300M` | Lazy-loaded on tab click |
+| **IBM Navigator** | N/A (remote LPAR) | `http://<activeLpar.host>:<navigatorPort>` | Runs on target IBM i LPAR | Dynamic per session |
+
+* All per-user services bind strictly to `127.0.0.1` and are never directly exposed to the network.
+* `code-server` proxying preserves `changeOrigin: false` so `Host` matches browser `Origin` for WebSocket CSRF validation.
+* Global `express.json()` / `express.urlencoded()` middleware is intentionally never mounted in `app.js` — body parsers are scoped strictly to gateway-owned POST/PUT routes so proxied IBM Navigator POST streams are never drained.
+
+---
+
+## 3. Non-Root Service Account & Least-Privilege Model
+
+The gateway daemon (`ibmi-web-console.service`) runs as a dedicated non-root Linux account (`gateway_admin_user`, default `gwadmin`, group `gw-admin`):
+
+* **Port 443 Binding**: Granted via systemd `AmbientCapabilities=CAP_NET_BIND_SERVICE` without running Node.js as `root`.
+* **Filesystem Ownership**:
+  * `/opt/ibmi-web-console`: owned by `gwadmin:gw-admin` (`auth.json` and `key.pem` locked to `chmod 600`; `roles.json` and `lpars.json` `chmod 644` so per-user launchers can read them).
+  * `/opt/ibmi-web-console/catalog`: owned by `root:root` (`chmod 755`) so the non-root service account cannot tamper with install/upgrade scripts.
+* **Locked-Down Root Helpers & Scoped Sudoers (`/etc/sudoers.d/ibmi-web-gateway`)**:
+  * `/usr/local/libexec/ibmi-gw-auth` (`root:root`, `chmod 700`): verifies a Linux user's `/etc/shadow` hash with password passed exclusively on `stdin`.
+  * `/usr/local/libexec/ibmi-gw-list-users` (`root:root`, `chmod 700`): returns JSON metadata for non-system users (`UID 1000..65533`).
+  * `groupadd`, `groupdel`, `usermod -aG`, `gpasswd -d` are restricted strictly to **`gw-*`** groups.
+  * `systemctl` is restricted strictly to **`user-*`** sandbox units.
+  * Catalog execution is restricted strictly to the 4 whitelisted `/opt/ibmi-web-console/catalog/*/install.sh` scripts.
+  * Blanket root `sudo` is denied.
+* **Hidden System/Service Accounts**: `root`, `sa`, `cloud-user`, and `gateway_admin_user` are filtered out of `/admin/api/users` and protected against modification or locking via API.
+
+---
+
+## 4. Enterprise Identity, SSO & Multi-LPAR Routing
+
+* **OIDC Implementation**: [oidcService.js](../gateway/src/services/oidcService.js) implements OpenID Connect Discovery, PKCE (`S256`), `state` & `nonce` validation, and `RS256`/`ES256` JWKS signature verification using only Node.js built-in `crypto` and `fetch` (zero external OIDC dependencies).
+* **Entra ID / Okta JIT Provisioning**: Incoming group claims/GUIDs are matched against `roles.json`. If matched to a workspace role, the gateway auto-provisions a passwordless Linux sandbox user (`usermod -L`) and syncs its `gw-*` groups on every sign-in.
+* **Multi-LPAR Session Routing**:
+  * `/opt/ibmi-web-console/lpars.json` defines all IBM i partitions and optional `allowedRoles` restrictions.
+  * `POST /api/lpar` validates role entitlement, updates `session.activeLparId`, records an `LPAR_SWITCH` audit event, and reloads the Navigator iframe against the newly selected LPAR.
+  * `user-acs.sh` and `user-vscode.sh` read `lpars.json` on startup to pre-register all entitled LPARs in ACS System Configurations and VS Code `code-for-ibmi.connections`.
+
+---
+
+## 5. Enterprise Network & TLS Recommendations
+
+For production deployments:
+1. Place the gateway LPAR behind your corporate **internal DNS** and **TLS-terminating Load Balancer / Reverse Proxy** (e.g., `https://ibmi-gateway.corp.internal`) or install a corporate CA-signed certificate at `/opt/ibmi-web-console/cert.pem` and `/opt/ibmi-web-console/key.pem`.
+2. Restrict firewall rules on the PowerVS frontend interface so only your corporate Load Balancer / Transit Gateway / VPN subnet can reach ports `443` / `8080`.
+3. Keep all IBM i LPARs strictly on the private PowerVS subnet with zero public IP exposure.

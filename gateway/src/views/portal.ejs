@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>IBM i Web Console &mdash; <%= targetHost %></title>
+  <link rel="stylesheet" href="/public/css/portal.css">
+</head>
+<body>
+  <div id="navbar">
+    <div class="brand">
+      <span>IBM i Web Console</span>
+      <% if (lpars && lpars.length > 1) { %>
+        <select id="lpar-selector" class="lpar-select" title="Switch active IBM i LPAR (updates Navigator for i)" onchange="switchLpar(this.value)">
+          <% lpars.forEach(function(l) { %>
+            <option value="<%= l.id %>" <%= activeLpar && activeLpar.id === l.id ? 'selected' : '' %>><%= l.name %> (<%= l.host %>)</option>
+          <% }) %>
+        </select>
+      <% } else if (activeLpar) { %>
+        <span class="badge" id="lpar-badge"><%= activeLpar.name %> (<%= activeLpar.host %>)</span>
+      <% } else { %>
+        <span class="badge" id="lpar-badge"><%= targetHost %></span>
+      <% } %>
+      <% roles.forEach(function(r) { %>
+        <span class="role-pill"><%= r %></span>
+      <% }) %>
+    </div>
+
+    <div class="nav-tabs">
+      <% tools.forEach(function(tool, idx) { %>
+        <button
+          class="tab-btn <%= idx === 0 ? 'active' : '' %>"
+          id="btn-<%= tool.id %>"
+          data-tool-id="<%= tool.id %>"
+          data-iframe-url="<%= tool.iframeUrl %>"
+          data-lazy="<%= tool.lazyLoad ? 'true' : 'false' %>"
+          onclick="switchTab('<%= tool.id %>')"
+        ><%= tool.name %></button>
+      <% }) %>
+
+      <% if (tools.length > 0) { %>
+        <a href="<%= tools[0].iframeUrl %>" id="fullscreen-link" target="_blank" class="tab-btn">Open Full Screen &#x2197;</a>
+      <% } %>
+
+      <div class="user-info">
+        <span><strong><%= username %></strong></span>
+        <a href="/logout" class="btn-logout">Sign Out</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="content-area">
+    <% if (tools.length === 0) { %>
+      <div class="empty-portal">
+        <h2>No Tools Assigned</h2>
+        <p style="color:#94a3b8;font-size:14px;">
+          Your role (<%= roles.join(', ') %>) currently has no enabled tools assigned.
+          Contact your gateway administrator.
+        </p>
+      </div>
+    <% } else { %>
+      <% tools.forEach(function(tool, idx) { %>
+        <div id="panel-<%= tool.id %>" class="panel <%= idx === 0 ? 'active' : '' %>">
+          <% if (tool.type === 'navigator' || tool.type === 'web_fixed' || tool.id === 'browser') { %>
+            <div class="panel-banner">
+              <span id="banner-text-<%= tool.id %>">
+                <%= tool.name %> &bull;
+                <% if (tool.type === 'navigator' && activeLpar) { %>
+                  Connected to <strong><%= activeLpar.name %></strong> (<%= activeLpar.host %>:<%= activeLpar.navigatorPort %>)
+                <% } else { %>
+                  <%= tool.description || tool.route %>
+                <% } %>
+              </span>
+              <a href="<%= tool.iframeUrl %>" target="_blank">Open Directly in New Tab &#x2197;</a>
+            </div>
+          <% } %>
+          <iframe
+            id="frame-<%= tool.id %>"
+            <% if (!tool.lazyLoad || idx === 0) { %>src="<%= tool.iframeUrl %>" data-loaded="true"<% } %>
+            data-target-src="<%= tool.iframeUrl %>"
+            allow="clipboard-read; clipboard-write; fullscreen"
+          ></iframe>
+        </div>
+      <% }) %>
+    <% } %>
+  </div>
+
+  <script>
+    window.GATEWAY_TOOLS = <%- JSON.stringify(tools.map(t => ({ id: t.id, name: t.name, type: t.type, iframeUrl: t.iframeUrl, lazyLoad: !!t.lazyLoad }))) %>;
+    window.GATEWAY_LPARS = <%- JSON.stringify(lpars || []) %>;
+    window.GATEWAY_ACTIVE_LPAR = <%- JSON.stringify(activeLpar || null) %>;
+  </script>
+  <script src="/public/js/portal.js"></script>
+</body>
+</html>
