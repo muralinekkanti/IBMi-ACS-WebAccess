@@ -6,6 +6,23 @@ End users open a single corporate HTTPS URL in any modern browser to access **IB
 
 ---
 
+## Why IBM i ACS Web Access? (vs. AWS WorkSpaces & Traditional VDI)
+
+Traditional VDI platforms (AWS WorkSpaces, Azure Virtual Desktop, Citrix, VMware Horizon) are built to stream **entire general-purpose Windows desktops**. When enterprises deploy VDI solely to give business, support, and development teams access to IBM i, they pay heavy per-seat VDI and Windows licensing fees, maintain Windows golden images and EDR agents, and route IBM i traffic across clouds—just to run ACS, Navigator, and VS Code.
+
+**IBM i ACS Web Access** is a **purpose-built, zero-client IBM i application gateway** that runs directly inside the same **IBM PowerVS private network** as your IBM i LPARs:
+
+| Dimension | AWS WorkSpaces / Traditional VDI | **IBM i ACS Web Access (PowerVS)** |
+|---|---|---|
+| **Cost Model (TCO)** | High per-seat cost (`$35–$85+/user/mo` for VDI seats, Windows CALs, dedicated VM overhead, and cloud egress). | **70–85% lower TCO** — shared multi-tenant PowerVS Linux LPAR, **$0 per-seat VDI fees**, **$0 Windows licenses**, open-source web stack. |
+| **Latency to IBM i** | Cross-cloud / WAN hops (AWS/Azure → Transit/VPN → PowerVS), adding latency to 5250, SQL transfers, and VS Code SSH. | **Sub-millisecond (`<1 ms`) private-subnet locality** inside the same PowerVS workspace with zero cross-cloud egress fees. |
+| **IBM i Purpose-Built** | Generic blank Windows desktop; IT must manually package/patch Java, ACS, `AcsConfig.properties`, and VS Code extensions across images. | **Native IBM i controls**: per-role ACS `IncludeComps` enforcement (5250-only vs. Full ACS), **Multi-LPAR Switcher**, pre-seeded **Code for IBM i / DB2i / RPGLE**, and automated update checks. |
+| **User Onboarding** | **20–45+ min** per user (VDI provisioning, AD join, software push, VPN setup). | **Instant (`<5 sec`)** — add user to an Entra ID / Okta group → passwordless Linux sandbox auto-created on first browser login; remove from group → immediate revoke. |
+| **Security Surface** | Exposes a full Windows OS per user (Patch Tuesday, PowerShell, EDR licensing, local drive exfiltration risk). | **Zero-trust app delivery**: browser-only HTTPS, no VPN client, unprivileged cgroup-capped sandboxes, strict `gw-admin` separation of duties, centralized audit logging. |
+| **Endpoint Footprint** | Requires VDI client software + often VPN agent. | **100% browser-native** (Chrome, Edge, Safari on Windows, macOS, Linux, or contractor laptops) — zero local installs. |
+
+---
+
 ## Architecture Overview
 
 ```mermaid
