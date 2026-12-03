@@ -19,12 +19,22 @@ if [ -z "${GATEWAY_HOST:-}" ]; then
 fi
 
 if [ -z "${SSH_KEY:-}" ] && [ -f "$TFVARS_FILE" ]; then
-  TF_KEY_NAME=$(node -e 'const m = require("fs").readFileSync(process.argv[1],"utf8").match(/^\s*ssh_key_name\s*=\s*"([^"]*)"/m); if(m) process.stdout.write(m[1]);' "$TFVARS_FILE")
-  if [ -n "$TF_KEY_NAME" ] && [ -f "$HOME/.ssh/$TF_KEY_NAME" ]; then
-    SSH_KEY="$HOME/.ssh/$TF_KEY_NAME"
+  TF_PRIV_KEY=$(node -e 'const m = require("fs").readFileSync(process.argv[1],"utf8").match(/^\s*ssh_private_key_path\s*=\s*"([^"]*)"/m); if(m && m[1]) process.stdout.write(m[1].replace(/^~(?=\/|$)/, process.env.HOME || ""));' "$TFVARS_FILE")
+  if [ -n "$TF_PRIV_KEY" ] && [ -f "$TF_PRIV_KEY" ]; then
+    SSH_KEY="$TF_PRIV_KEY"
+  else
+    TF_KEY_NAME=$(node -e 'const m = require("fs").readFileSync(process.argv[1],"utf8").match(/^\s*ssh_key_name\s*=\s*"([^"]*)"/m); if(m) process.stdout.write(m[1]);' "$TFVARS_FILE")
+    if [ -n "$TF_KEY_NAME" ] && [ -f "$HOME/.ssh/$TF_KEY_NAME" ]; then
+      SSH_KEY="$HOME/.ssh/$TF_KEY_NAME"
+    fi
   fi
 fi
 SSH_KEY="${SSH_KEY:-$HOME/.ssh/id_ed25519}"
+if [ ! -f "$SSH_KEY" ]; then
+  echo "ERROR: SSH private key not found at: $SSH_KEY"
+  echo "Set ssh_private_key_path in terraform/terraform.tfvars or pass SSH_KEY=/path/to/key $0 $GATEWAY_HOST"
+  exit 1
+fi
 SSH_OPTS="-i ${SSH_KEY} -o StrictHostKeyChecking=no -o ConnectTimeout=8 -o BatchMode=yes"
 TARBALL="/tmp/ibmi-web-gateway-deploy.tar.gz"
 BOOTSTRAP_DIR="${SCRIPT_DIR}/bootstrap_assets"

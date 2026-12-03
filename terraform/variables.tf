@@ -73,8 +73,20 @@ variable "storage_tier" {
 }
 
 variable "ssh_key_name" {
-  description = "SSH Key Name registered in your PowerVS workspace"
+  description = "SSH Key Name in your PowerVS workspace (reused if ssh_public_key_path is empty, or created if ssh_public_key_path is set)"
   type        = string
+}
+
+variable "ssh_public_key_path" {
+  description = "Optional local path to an SSH public key (.pub) for Terraform to auto-register in PowerVS (e.g., ~/.ssh/ibmi-gw-key.pub). Leave empty to reuse an existing PowerVS key."
+  type        = string
+  default     = ""
+}
+
+variable "ssh_private_key_path" {
+  description = "Optional local path to the matching SSH private key used by deploy_gateway.sh (e.g., ~/.ssh/ibmi-gw-key). Defaults to ~/.ssh/<ssh_key_name>."
+  type        = string
+  default     = ""
 }
 
 variable "public_network_id" {

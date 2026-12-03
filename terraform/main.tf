@@ -21,6 +21,14 @@ locals {
   })
 }
 
+# Optional: Register a local SSH public key in the PowerVS workspace when ssh_public_key_path is provided
+resource "ibm_pi_key" "gateway_ssh_key" {
+  count                = var.ssh_public_key_path != "" ? 1 : 0
+  pi_cloud_instance_id = var.power_workspace_guid
+  pi_key_name          = var.ssh_key_name
+  pi_ssh_key           = trimspace(file(pathexpand(var.ssh_public_key_path)))
+}
+
 # PowerVS Virtual Server Instance (Linux Gateway)
 resource "ibm_pi_instance" "linux_gateway" {
   pi_cloud_instance_id = var.power_workspace_guid
@@ -32,7 +40,7 @@ resource "ibm_pi_instance" "linux_gateway" {
   pi_memory            = var.memory
   pi_storage_type      = var.storage_tier
   pi_storage_pool      = var.storage_pool
-  pi_key_pair_name     = var.ssh_key_name
+  pi_key_pair_name     = var.ssh_public_key_path != "" ? ibm_pi_key.gateway_ssh_key[0].pi_key_name : var.ssh_key_name
 
   # Dual NICs: Public for Web Browser access, Private for internal IBM i access
   pi_network {

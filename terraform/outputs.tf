@@ -19,6 +19,16 @@ output "private_ip" {
 }
 
 output "web_console_url" {
-  description = "Browser-accessible URL for IBM i 5250 Console"
+  description = "Browser-accessible URL for IBM i ACS Web Access"
   value       = "https://${[for net in ibm_pi_instance.linux_gateway.pi_network : net.external_ip if try(net.external_ip, "") != ""][0]}"
+}
+
+output "ssh_key_name" {
+  description = "SSH key name attached to the PowerVS Linux Gateway LPAR"
+  value       = var.ssh_public_key_path != "" ? ibm_pi_key.gateway_ssh_key[0].pi_key_name : var.ssh_key_name
+}
+
+output "ssh_private_key_path" {
+  description = "Local SSH private key path used by deploy_gateway.sh"
+  value       = var.ssh_private_key_path != "" ? pathexpand(var.ssh_private_key_path) : pathexpand("~/.ssh/${var.ssh_key_name}")
 }

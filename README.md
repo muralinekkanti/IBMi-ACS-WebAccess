@@ -114,15 +114,42 @@ flowchart LR
 * **Terraform >= 1.5** and **Node.js >= 20** on your deployment workstation.
 * **Licensed IBM Access Client Solutions (`acsbundle.jar`)** downloaded from IBM Entitled Systems Support (ESS).
 
-### 1. Configure Terraform Variables
-Copy the example template and fill in your IBM Cloud / PowerVS IDs and a strong password for the non-root Linux gateway admin account:
+### 1. Create or Select an SSH Key Pair
+Run this on the workstation where you will execute `terraform` and `./deploy_gateway.sh` (skip if you already have a PowerVS SSH key pair):
+
+```bash
+ssh-keygen -t rsa -b 4096 -f ~/.ssh/ibmi-gw-key -C "ibmi-acs-web-access"
+chmod 600 ~/.ssh/ibmi-gw-key
+chmod 644 ~/.ssh/ibmi-gw-key.pub
+```
+
+### 2. Configure Terraform Variables
+Copy the example template and fill in your IBM Cloud / PowerVS IDs, SSH key paths, and a strong password for the non-root Linux gateway admin account:
 
 ```bash
 cp terraform/terraform.tfvars.example terraform/terraform.tfvars
 # Edit terraform/terraform.tfvars (git-ignored — never commit this file)
 ```
 
-### 2. Provision the PowerVS Linux Gateway LPAR
+In `terraform/terraform.tfvars`, configure your SSH key using either option:
+* **Auto-register a new local key in PowerVS (recommended)**:
+  ```hcl
+  ssh_key_name         = "ibmi-gw-key"
+  ssh_public_key_path  = "~/.ssh/ibmi-gw-key.pub"
+  ssh_private_key_path = "~/.ssh/ibmi-gw-key"
+  ```
+  Terraform will register `~/.ssh/ibmi-gw-key.pub` in your PowerVS workspace via `ibm_pi_key` and attach it to the new LPAR.
+* **Reuse an existing SSH key already registered in PowerVS**:
+  ```hcl
+  ssh_key_name         = "my-existing-powervs-key"
+  ssh_public_key_path  = ""
+  ssh_private_key_path = "~/.ssh/my-existing-powervs-key"
+  ```
+
+> `deploy_gateway.sh` automatically collects the private key from the deployment workstation in this order:
+> `SSH_KEY` environment variable → `ssh_private_key_path` in `terraform/terraform.tfvars` → `~/.ssh/<ssh_key_name>` → `~/.ssh/id_ed25519`.
+
+### 3. Provision the PowerVS Linux Gateway LPAR
 ```bash
 cd terraform
 terraform init
@@ -133,10 +160,11 @@ terraform apply
 Wait for `cloud-init` to complete (installs Node.js 24, `Xvnc`, `openbox`, static `noVNC`, `Java 17`, `Firefox`, `code-server`, 4 GB swap, cgroup memory limits, `gw-*` groups, and least-privilege sudoers):
 ```bash
 GATEWAY_IP=$(terraform output -raw public_ip)
-ssh -i ~/.ssh/<your-key> root@"$GATEWAY_IP" 'cloud-init status --wait'
+SSH_PRIV_KEY=$(terraform output -raw ssh_private_key_path)
+ssh -i "$SSH_PRIV_KEY" root@"$GATEWAY_IP" 'cloud-init status --wait'
 ```
 
-### 3. Stage Licensed IBM ACS & Optional Seed Configs
+### 4. Stage Licensed IBM ACS & Optional Seed Configs
 Create a local git-ignored `bootstrap_assets/` directory at the project root:
 ```bash
 mkdir -p bootstrap_assets
@@ -144,14 +172,16 @@ cp /path/to/acsbundle.jar bootstrap_assets/acsbundle.jar
 # Optional: pre-seed bootstrap_assets/lpars.json, roles.json, or auth.json
 ```
 
-### 4. Deploy the Node.js Gateway
+### 5. Deploy the Node.js Gateway
 ```bash
 cd ..
 ./deploy_gateway.sh "$GATEWAY_IP"
+# Or override the private key path explicitly:
+# SSH_KEY=/custom/path/to/key ./deploy_gateway.sh "$GATEWAY_IP"
 ```
-`deploy_gateway.sh` automatically runs the local unit test suite, uploads `bootstrap_assets/` if missing on the VM, configures the non-root `gwadmin` systemd service with `CAP_NET_BIND_SERVICE`, and verifies `GET /healthz`.
+`deploy_gateway.sh` automatically runs the local unit test suite, reads your SSH private key path from `terraform/terraform.tfvars`, uploads `bootstrap_assets/` if missing on the VM, configures the non-root `gwadmin` systemd service with `CAP_NET_BIND_SERVICE`, and verifies `GET /healthz`.
 
-### 5. Configure Enterprise Ingress, SSO & LPARs
+### 6. Configure Enterprise Ingress, SSO & LPARs
 1. Point your **corporate internal DNS / Load Balancer** (with your corporate CA TLS certificate) to the gateway VM (`:443` or `:8080`), e.g. `https://ibmi-gateway.corp.internal`.
 2. Open `https://<your-gateway-domain>/admin` and sign in with the Linux `gateway_admin_user` / `gateway_admin_password` configured in `terraform.tfvars`.
 3. Under **IBM i LPARs**, add your IBM i partitions (`host`, Navigator port `2002`, SSH port `22`, and optional role restrictions).

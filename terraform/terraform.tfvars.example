@@ -17,7 +17,13 @@ memory       = "8"
 proc_type    = "shared"
 storage_pool = "<YOUR_POWERVS_STORAGE_POOL>"
 storage_tier = "tier3"
-ssh_key_name = "<YOUR_POWERVS_SSH_KEY_NAME>"
+
+# SSH Key Configuration:
+# - Option A (auto-register a local key in PowerVS): set ssh_public_key_path to your .pub file
+# - Option B (reuse an existing PowerVS key): leave ssh_public_key_path = ""
+ssh_key_name         = "ibmi-gw-key"
+ssh_public_key_path  = "~/.ssh/ibmi-gw-key.pub"
+ssh_private_key_path = "~/.ssh/ibmi-gw-key"
 
 public_network_id  = "<YOUR_FRONTEND_OR_PUBLIC_SUBNET_ID>"
 private_network_id = "<YOUR_PRIVATE_IBMI_SUBNET_ID>"
