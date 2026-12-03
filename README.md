@@ -45,7 +45,7 @@ flowchart LR
 ## Key Capabilities
 
 ### 1. Clientless IBM i Workspace (4 Unified Tabs)
-* **IBM Access Client Solutions (ACS)**: Runs per-user `Xvnc` + `openbox` + `acsbundle.jar` streamed over a **100% pure Node.js WebSocket-to-TCP VNC bridge** ([vncBridge.js](gateway/src/proxies/vncBridge.js)) and static **noVNC** — **no `python3-websockify` required**.
+* **IBM Access Client Solutions (ACS)**: Runs per-user `Xvnc` + `openbox` + `acsbundle.jar` streamed over a **native Node.js WebSockets-to-TCP VNC bridge** ([vncBridge.js](gateway/src/proxies/vncBridge.js)) and static **noVNC**.
 * **IBM Navigator for i**: Session-aware reverse proxy supporting live switching across multiple IBM i LPARs while preserving the native `/Navigator/` path.
 * **VS Code in Browser (`code-server`)**: Compiled natively for `ppc64le` with pre-seeded **Code for IBM i**, **DB2 for i**, **RPGLE Language Tools**, **IBM i Bob**, and **IBM i Testing** extensions, plus per-user writable extension directories.
 * **Isolated Linux Browser (Firefox)**: Lazy-loaded on tab click (`lazyLoad: true`) to conserve memory and allow secure access to internal IBM i web interfaces.

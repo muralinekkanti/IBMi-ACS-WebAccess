@@ -4,12 +4,12 @@ This document describes the internal design, security controls, and operational 
 
 ---
 
-## 1. Pure Node.js VNC Bridge (Zero `python3-websockify`)
+## 1. Native Node.js VNC WebSockets Bridge
 
-Traditional noVNC setups spawn a separate Python `websockify` process per user display. This gateway eliminates `python3-websockify` and the EPEL `novnc` RPM completely:
+The gateway streams remote desktop sessions directly over HTML5 WebSockets using pure Node.js (`ws` + `net`) without spawning separate proxy processes per user display:
 
 1. **Static noVNC Serving**: [app.js](../gateway/src/app.js) serves `/usr/share/novnc` (fetched directly from official GitHub `noVNC` static releases) via `express.static(novncDir, { index: false })` mounted after authentication and `portalRoutes` so `/` is never shadowed by noVNC's `index.html`.
-2. **Native WebSocket-to-TCP Bridging**: [vncBridge.js](../gateway/src/proxies/vncBridge.js) accepts authenticated WebSocket upgrades (negotiating noVNC's `binary` subprotocol via `ws`) and opens a raw Node.js `net` TCP socket directly to the user's localhost `Xvnc` display (`127.0.0.1:<port>`).
+2. **Native WebSockets-to-TCP Bridging**: [vncBridge.js](../gateway/src/proxies/vncBridge.js) accepts authenticated WebSocket upgrades (negotiating noVNC's `binary` subprotocol via `ws`) and opens a raw Node.js `net` TCP socket directly to the user's localhost `Xvnc` display (`127.0.0.1:<port>`).
 3. **Cold-Start Tolerance**: When a user's `Xvnc` sandbox is cold-starting (2–3 seconds), `vncBridge.js` automatically retries `ECONNREFUSED` for up to 10 seconds before closing, preventing browser 502/disconnect errors.
 
 ---
