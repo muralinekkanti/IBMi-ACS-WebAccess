@@ -8,19 +8,30 @@ output "instance_status" {
   value       = ibm_pi_instance.linux_gateway.status
 }
 
-output "public_ip" {
-  description = "Public IP address of the Linux Gateway"
-  value       = [for net in ibm_pi_instance.linux_gateway.pi_network : net.external_ip if try(net.external_ip, "") != ""][0]
+output "private_ip" {
+  description = "Private IP on the existing IBM i subnet"
+  value       = try([for net in ibm_pi_instance.linux_gateway.pi_network : net.ip_address if try(net.external_ip, "") == ""][0], "")
 }
 
-output "private_ip" {
-  description = "Private IP on sub-1 connecting to ibm-test-1"
-  value       = [for net in ibm_pi_instance.linux_gateway.pi_network : net.ip_address if try(net.external_ip, "") == ""][0]
+output "public_ip" {
+  description = "Public IP address of the Linux Gateway (empty when enable_public_ip = false)"
+  value       = try([for net in ibm_pi_instance.linux_gateway.pi_network : net.external_ip if try(net.external_ip, "") != ""][0], "")
+}
+
+output "gateway_ip" {
+  description = "Primary reachable IP for deploy_gateway.sh (public_ip if enabled, otherwise private_ip)"
+  value = coalesce(
+    try([for net in ibm_pi_instance.linux_gateway.pi_network : net.external_ip if try(net.external_ip, "") != ""][0], ""),
+    try([for net in ibm_pi_instance.linux_gateway.pi_network : net.ip_address if try(net.external_ip, "") == ""][0], "")
+  )
 }
 
 output "web_console_url" {
   description = "Browser-accessible URL for IBM i ACS Web Access"
-  value       = "https://${[for net in ibm_pi_instance.linux_gateway.pi_network : net.external_ip if try(net.external_ip, "") != ""][0]}"
+  value = "https://${coalesce(
+    try([for net in ibm_pi_instance.linux_gateway.pi_network : net.external_ip if try(net.external_ip, "") != ""][0], ""),
+    try([for net in ibm_pi_instance.linux_gateway.pi_network : net.ip_address if try(net.external_ip, "") == ""][0], "")
+  )}"
 }
 
 output "ssh_key_name" {

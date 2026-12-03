@@ -148,6 +148,18 @@ cp terraform/terraform.tfvars.example terraform/terraform.tfvars
 # Edit terraform/terraform.tfvars (git-ignored — never commit this file)
 ```
 
+In `terraform/terraform.tfvars`, configure **Networking** (private-only by default for enterprise security):
+* **`private_network_id` (required)**: Supply the **existing PowerVS private subnet ID** where your IBM i LPAR workloads already co-exist (ensuring sub-millisecond private connectivity).
+* **`enable_public_ip`** *(default `false`)*:
+  * **`false` (Enterprise recommended)**: Attaches **only** the existing IBM i private subnet with **no public IP**. Expose the gateway internally via corporate DNS / Load Balancer / Transit Gateway.
+  * **`true` (PoC / direct public access)**: Also attaches `public_network_id` and assigns a PowerVS public IP.
+
+```hcl
+private_network_id = "<YOUR_EXISTING_IBMI_PRIVATE_SUBNET_ID>"
+enable_public_ip   = false
+public_network_id  = "" # Required only when enable_public_ip = true
+```
+
 In `terraform/terraform.tfvars`, configure your SSH key using either option:
 * **Auto-register a new local key in PowerVS (recommended)**:
   ```hcl
@@ -176,7 +188,7 @@ terraform apply
 
 Wait for `cloud-init` to complete (installs Node.js 24, `Xvnc`, `openbox`, static `noVNC`, `Java 17`, `Firefox`, `code-server`, 4 GB swap, cgroup memory limits, `gw-*` groups, and least-privilege sudoers):
 ```bash
-GATEWAY_IP=$(terraform output -raw public_ip)
+GATEWAY_IP=$(terraform output -raw gateway_ip)
 SSH_PRIV_KEY=$(terraform output -raw ssh_private_key_path)
 ssh -i "$SSH_PRIV_KEY" root@"$GATEWAY_IP" 'cloud-init status --wait'
 ```

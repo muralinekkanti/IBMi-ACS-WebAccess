@@ -89,14 +89,21 @@ variable "ssh_private_key_path" {
   default     = ""
 }
 
-variable "public_network_id" {
-  description = "PowerVS Public or Frontend Subnet ID"
+variable "private_network_id" {
+  description = "Existing PowerVS Private Subnet ID where your IBM i LPAR workloads co-exist (required)"
   type        = string
 }
 
-variable "private_network_id" {
-  description = "PowerVS Private Subnet ID connecting to target IBM i LPAR(s)"
+variable "enable_public_ip" {
+  description = "Whether to attach a public PowerVS network and assign a public IP to the gateway (false = enterprise private-only mode recommended)"
+  type        = bool
+  default     = false
+}
+
+variable "public_network_id" {
+  description = "PowerVS Public Subnet ID (required ONLY when enable_public_ip = true)"
   type        = string
+  default     = ""
 }
 
 variable "ibmi_target_ip" {

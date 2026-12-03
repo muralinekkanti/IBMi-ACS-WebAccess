@@ -10,7 +10,7 @@ TFVARS_FILE="${SCRIPT_DIR}/terraform/terraform.tfvars"
 if [ -n "${1:-}" ]; then
   GATEWAY_HOST="$1"
 elif [ -z "${GATEWAY_HOST:-}" ]; then
-  GATEWAY_HOST=$(cd "${SCRIPT_DIR}/terraform" && terraform output -raw public_ip 2>/dev/null || true)
+  GATEWAY_HOST=$(cd "${SCRIPT_DIR}/terraform" && (terraform output -raw gateway_ip 2>/dev/null || terraform output -raw public_ip 2>/dev/null || terraform output -raw private_ip 2>/dev/null) || true)
 fi
 if [ -z "${GATEWAY_HOST:-}" ]; then
   echo "Usage: $0 <GATEWAY_IP_OR_HOST>"

@@ -42,14 +42,25 @@ resource "ibm_pi_instance" "linux_gateway" {
   pi_storage_pool      = var.storage_pool
   pi_key_pair_name     = var.ssh_public_key_path != "" ? ibm_pi_key.gateway_ssh_key[0].pi_key_name : var.ssh_key_name
 
-  # Dual NICs: Public for Web Browser access, Private for internal IBM i access
-  pi_network {
-    network_id = var.public_network_id
-  }
-
+  # Existing Private PowerVS Subnet where current IBM i workloads co-exist (always attached)
   pi_network {
     network_id = var.private_network_id
   }
 
+  # Optional Public Subnet (attached ONLY when enable_public_ip = true)
+  dynamic "pi_network" {
+    for_each = var.enable_public_ip ? [var.public_network_id] : []
+    content {
+      network_id = pi_network.value
+    }
+  }
+
   pi_user_data = base64encode(local.user_data_rendered)
+
+  lifecycle {
+    precondition {
+      condition     = !var.enable_public_ip || trimspace(var.public_network_id) != ""
+      error_message = "public_network_id must be provided when enable_public_ip is set to true."
+    }
+  }
 }
