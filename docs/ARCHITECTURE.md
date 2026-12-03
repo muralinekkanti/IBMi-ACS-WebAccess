@@ -1,6 +1,6 @@
 # Architecture & Security Reference
 
-This document describes the internal design, security controls, and operational model of the **IBM i Enterprise Web Gateway**.
+This document describes the internal design, security controls, and operational model of **IBM i ACS Web Access**.
 
 ---
 

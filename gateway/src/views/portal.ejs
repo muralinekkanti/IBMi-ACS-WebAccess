@@ -2,13 +2,13 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>IBM i Web Console &mdash; <%= targetHost %></title>
+  <title>IBM i ACS Web Access &mdash; <%= targetHost %></title>
   <link rel="stylesheet" href="/public/css/portal.css">
 </head>
 <body>
   <div id="navbar">
     <div class="brand">
-      <span>IBM i Web Console</span>
+      <span>IBM i ACS Web Access</span>
       <% if (lpars && lpars.length > 1) { %>
         <select id="lpar-selector" class="lpar-select" title="Switch active IBM i LPAR (updates Navigator for i)" onchange="switchLpar(this.value)">
           <% lpars.forEach(function(l) { %>

@@ -52,7 +52,7 @@
       }
       const lpar = data.activeLpar;
       window.GATEWAY_ACTIVE_LPAR = lpar;
-      document.title = `IBM i Web Console — ${lpar.name} (${lpar.host})`;
+      document.title = `IBM i ACS Web Access — ${lpar.name} (${lpar.host})`;
 
       // Update any navigator banner & reload navigator iframe against the newly selected LPAR
       tools.filter((t) => t.type === 'navigator').forEach((t) => {

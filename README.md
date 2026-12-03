@@ -1,4 +1,4 @@
-# IBM i Enterprise Web Gateway for IBM PowerVS
+# IBM i ACS Web Access (Enterprise Gateway for IBM PowerVS)
 
 A **zero-client, multi-tenant browser workspace and security gateway** for **IBM i** running on **Linux on Power (`ppc64le` — CentOS Stream 9 / RHEL 9)** in **IBM Cloud PowerVS**.
 
