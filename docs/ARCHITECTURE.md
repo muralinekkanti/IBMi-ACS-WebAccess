@@ -54,6 +54,7 @@ The gateway daemon (`ibmi-web-console.service`) runs as a dedicated non-root Lin
 
 * **OIDC Implementation**: [oidcService.js](../gateway/src/services/oidcService.js) implements OpenID Connect Discovery, PKCE (`S256`), `state` & `nonce` validation, and `RS256`/`ES256` JWKS signature verification using only Node.js built-in `crypto` and `fetch` (zero external OIDC dependencies).
 * **Entra ID / Okta JIT Provisioning**: Incoming group claims/GUIDs are matched against `roles.json`. If matched to a workspace role, the gateway auto-provisions a passwordless Linux sandbox user (`usermod -L`) and syncs its `gw-*` groups on every sign-in.
+* **Brute-Force Login Rate Limiting**: [rateLimiter.js](../gateway/src/middleware/rateLimiter.js) enforces an in-memory, per-IP sliding window across both `POST /login` and `POST /admin/login`. After exceeding `LOGIN_RATE_LIMIT_MAX_ATTEMPTS` (default `10`) failed attempts within `LOGIN_RATE_LIMIT_WINDOW_MS` (default `60000` ms / 1 minute), subsequent requests are rejected immediately with **HTTP `429 Too Many Requests`** before invoking credential verification, and failed attempts are recorded as `LOGIN_FAILED` / `ADMIN_LOGIN_FAILED` events in `/opt/ibmi-web-console/audit.log`.
 * **Multi-LPAR Session Routing**:
   * `/opt/ibmi-web-console/lpars.json` defines all IBM i partitions and optional `allowedRoles` restrictions.
   * `POST /api/lpar` validates role entitlement, updates `session.activeLparId`, records an `LPAR_SWITCH` audit event, and reloads the Navigator iframe against the newly selected LPAR.
