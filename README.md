@@ -120,6 +120,11 @@ flowchart LR
 * Automatic **24-hour background update check** (plus a manual **Check for Updates Now** button) compares installed versions of `code-server`, `Firefox`, `Java 17`, `TigerVNC`, `noVNC`, and `IBM Bob` against OS/upstream repositories.
 * Surfaces an amber update badge directly on the **App Catalog (Blueprints)** tab and supports one-click **`Upgrade Software`** with live streaming logs and audit trails.
 
+### 6. Post-Quantum Cryptography (PQC) Ready TLS 1.3
+* Runs **Node.js v24 + OpenSSL 3.5+** natively on IBM Power, automatically preferring NIST FIPS 203 hybrid post-quantum key exchange (**`X25519MLKEM768`**, **`SecP256r1MLKEM768`**) with classical TLS 1.3/1.2 fallback (`X25519`, `prime256v1`, `secp384r1`) for browser-to-gateway HTTPS/WSS traffic ([ssl.js](gateway/src/config/ssl.js)).
+* Protects external/WAN browser sessions against *"Harvest Now, Decrypt Later"* (HNDL) threats today while keeping legacy IBM i protocols (`5250`, Navigator, Host Servers) isolated strictly inside the private PowerVS subnet.
+* Optionally pairs cleanly behind an enterprise PQC perimeter proxy such as **IBM Quantum Safe Remediator Adaptive Proxy** or a PQC-enabled corporate Load Balancer.
+
 ---
 
 ## Repository Structure

@@ -25,7 +25,7 @@ httpServer.listen(config.port, '0.0.0.0', () => {
 
 if (httpsServer) {
   httpsServer.listen(config.httpsPort, '0.0.0.0', () => {
-    console.log(`[gateway] HTTPS listening on port ${config.httpsPort}`);
+    console.log(`[gateway] HTTPS listening on port ${config.httpsPort} (minVersion=${sslOptions.minVersion}, groups=${sslOptions.ecdhCurve})`);
   });
 }
 

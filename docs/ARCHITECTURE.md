@@ -61,9 +61,21 @@ The gateway daemon (`ibmi-web-console.service`) runs as a dedicated non-root Lin
 
 ---
 
-## 5. Enterprise Network & TLS Recommendations
+## 5. Enterprise Network, TLS 1.3 & Post-Quantum Cryptography (PQC)
 
-For production deployments:
-1. Place the gateway LPAR behind your corporate **internal DNS** and **TLS-terminating Load Balancer / Reverse Proxy** (e.g., `https://ibmi-gateway.corp.internal`) or install a corporate CA-signed certificate at `/opt/ibmi-web-console/cert.pem` and `/opt/ibmi-web-console/key.pem`.
-2. Restrict firewall rules on the PowerVS frontend interface so only your corporate Load Balancer / Transit Gateway / VPN subnet can reach ports `443` / `8080`.
+### Hybrid Post-Quantum TLS 1.3 (`X25519MLKEM768`)
+Running **Node.js v24** linked against **OpenSSL 3.5+** on IBM Power (`ppc64le`), [ssl.js](../gateway/src/config/ssl.js) configures the native HTTPS server (`:443`) with:
+* **Minimum Protocol:** `TLSv1.2` (disables obsolete TLS 1.0/1.1).
+* **Preferred Key-Exchange Groups:** `X25519MLKEM768:SecP256r1MLKEM768:X25519:prime256v1:secp384r1` (NIST FIPS 203 hybrid ML-KEM preferred for modern Chrome, Edge, Firefox, and Safari clients, with automatic classical fallback for older clients or OpenSSL <3.5 runtimes).
+* **Override:** Set `TLS_GROUPS` in `/opt/ibmi-web-console/gateway.env` to enforce a custom enterprise group policy.
+* **Verification:**
+  ```bash
+  openssl s_client -connect 127.0.0.1:443 -tls1_3 -groups X25519MLKEM768 </dev/null 2>/dev/null \
+    | grep -E "Protocol|Cipher|Negotiated TLS1.3 group"
+  ```
+* **PQC Shield for IBM i:** Because browser-to-gateway traffic terminates with hybrid PQC TLS 1.3 at the gateway while IBM i protocols (`5250`, Navigator, SSH) remain strictly inside the private PowerVS subnet, external/WAN sessions gain immediate protection against *"Harvest Now, Decrypt Later"* (HNDL) threats without requiring application rewrites on IBM i.
+
+### Production Perimeter Recommendations
+1. Place the gateway LPAR behind your corporate **internal DNS** and **TLS-terminating Load Balancer / PQC Reverse Proxy** (e.g., **IBM Quantum Safe Remediator Adaptive Proxy**, F5, or NGINX/HAProxy with OpenSSL 3.5+) or install a corporate CA-signed certificate at `/opt/ibmi-web-console/cert.pem` and `/opt/ibmi-web-console/key.pem`.
+2. Keep `enable_public_ip = false` (default) in Terraform and restrict firewall rules so only your corporate Load Balancer / Transit Gateway / VPN subnet can reach ports `443` / `8080`.
 3. Keep all IBM i LPARs strictly on the private PowerVS subnet with zero public IP exposure.

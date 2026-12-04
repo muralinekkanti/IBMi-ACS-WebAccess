@@ -46,6 +46,7 @@ const extraHiddenUsers = String(process.env.HIDDEN_LINUX_USERS || '')
 const config = {
   port: parseInt(process.env.PORT || fileConfig.port || '8080', 10),
   httpsPort: parseInt(process.env.HTTPS_PORT || fileConfig.https_port || '443', 10),
+  tlsGroups: (process.env.TLS_GROUPS || fileConfig.tls_groups || '').trim(),
   targetHost: process.env.IBMI_HOST || fileConfig.ibmi_ip || '192.168.1.100',
   targetNavigatorPort: parseInt(process.env.IBMI_NAVIGATOR_PORT || '2002', 10),
   dataDir: DATA_DIR,
