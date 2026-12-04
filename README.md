@@ -23,6 +23,38 @@ Dedicated workstations and traditional VDI platforms (Cloud WorkSpaces, Azure Vi
 
 ---
 
+## End-User Experience (Developer, Support & Business Users)
+
+Once deployed, end users access all entitled IBM i tools from a single corporate browser URL. Visible tabs, IBM ACS component modes, and accessible IBM i LPARs adapt automatically based on each user's **Entra ID / Okta group** (`gw-developers`, `gw-support`, `gw-business`, etc.):
+
+| Persona / Role Group | Visible Workspace Tabs | IBM ACS Mode (`IncludeComps`) |
+|---|---|---|
+| **Developers** (`gw-developers`) | IBM ACS, IBM Navigator for i, VS Code (`Code for IBM i` + `IBM Bob`), Web Browser | Full ACS Suite (5250, SQL Scripts, IFS, Data Transfer, Printer Output) |
+| **Support / Ops** (`gw-support`) | IBM ACS, IBM Navigator for i, VS Code, Web Browser *(plus any registered internal web apps)* | Full ACS Suite + Multi-LPAR Switcher |
+| **Business Users** (`gw-business`) | IBM ACS *(minimal, distraction-free UI; developer & admin tabs hidden)* | Scoped 5250 Emulator + System Config *(optional Printer Output / Data Transfer)* |
+
+### 1. Enterprise SSO Sign-In
+Users authenticate through your single active corporate identity provider (**Microsoft Entra ID / AD**, **Okta**, or **Local Linux Accounts**). Administrators use the dedicated **Administrator Sign In** portal (`/admin/login`) enforcing strict separation of duties.
+
+![Enterprise SSO Sign-In](docs/images/01-sso-login.png)
+
+### 2. IBM Access Client Solutions (ACS) & 5250 Emulator
+Streams per-user **IBM ACS** and **5250 green-screen** sessions directly in the browser via the native Node.js WebSockets VNC bridge. The top bar displays the user's **Multi-LPAR Switcher**, active **Role badge** (`gw-support`), and entitled workspace tabs. Business users (`gw-business`) automatically receive a scoped 5250-only ACS view.
+
+![IBM ACS and 5250 Emulator in Browser](docs/images/02-acs-5250-workspace.jpg)
+
+### 3. IBM Navigator for i (Multi-LPAR Reverse Proxy)
+Support and operations teams switch between entitled IBM i partitions from the top-navbar **LPAR Switcher** to reach each partition's native **IBM Navigator for i** web console seamlessly — with zero VPN clients or URL changes.
+
+![IBM Navigator for i in Browser](docs/images/03-navigator-for-i.jpg)
+
+### 4. VS Code in Browser (`code-server` + Code for IBM i & IBM Bob)
+Developers and support engineers get a dedicated, persistent `ppc64le` VS Code workspace pre-configured with **Code for IBM i**, **DB2 for i**, **RPGLE Language Tools**, and **IBM Bob Premium Package for i** (`Open Bob Chat`, `Connect to an IBM i`, `Understand Dashboard`) — with all entitled LPARs pre-seeded.
+
+![VS Code with IBM Bob and Code for IBM i](docs/images/04-vscode-ibmi-bob.jpg)
+
+---
+
 ## Architecture Overview
 
 ```mermaid
@@ -97,7 +129,8 @@ flowchart LR
 ├── README.md
 ├── deploy_gateway.sh              # Packages, tests, seeds bootstrap_assets/, and deploys gateway/ via SSH
 ├── docs/
-│   └── ARCHITECTURE.md            # Deep-dive technical & security architecture guide
+│   ├── ARCHITECTURE.md            # Deep-dive technical & security architecture guide
+│   └── images/                    # End-user portal screenshots (SSO, ACS/5250, Navigator, VS Code)
 ├── terraform/
 │   ├── main.tf                    # PowerVS Linux Gateway LPAR definition
 │   ├── variables.tf               # Parameterized sizing, networking, and non-root admin credentials
