@@ -1,5 +1,11 @@
 const http = require('http');
 const https = require('https');
+const appLogger = require('./services/appLogger');
+
+// Mirror runtime stdout/stderr to persistent rotating log files (app.log & error.log) and capture fatal crashes
+appLogger.installConsoleBridge();
+appLogger.installProcessHandlers();
+
 const config = require('./config/env');
 const { loadSslOptions } = require('./config/ssl');
 const { createApp } = require('./app');

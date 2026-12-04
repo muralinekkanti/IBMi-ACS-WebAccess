@@ -484,7 +484,7 @@ MemoryMax=1300M
 EOF
 
 echo "==> [6/6] Preparing /opt/ibmi-web-console for Modular Node.js Gateway ($${IBMI_IP})..."
-mkdir -p /opt/ibmi-web-console
+mkdir -p /opt/ibmi-web-console /opt/ibmi-web-console/logs
 
 # Generate self-signed certificate for HTTPS on port 443
 if [ ! -f /opt/ibmi-web-console/cert.pem ] || [ ! -f /opt/ibmi-web-console/key.pem ]; then
@@ -503,6 +503,7 @@ cat <<EOF > /opt/ibmi-web-console/config.json
 EOF
 chown -R "$GATEWAY_ADMIN_USER:gw-admin" /opt/ibmi-web-console
 chmod 755 /opt/ibmi-web-console
+chmod 750 /opt/ibmi-web-console/logs 2>/dev/null || true
 chmod 600 /opt/ibmi-web-console/key.pem 2>/dev/null || true
 
 # Register systemd service running as the non-root gateway admin user (CAP_NET_BIND_SERVICE for port 443)

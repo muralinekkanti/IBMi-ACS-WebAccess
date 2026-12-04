@@ -110,6 +110,7 @@ flowchart LR
 * **Per-Role ACS Feature Profiles**: Enforce IBM ACS `-Dcom.ibm.iaccess.IncludeComps` per role (`Full ACS`, `5250 + System Config Only`, `5250 + Printer Output`, `5250 + Data Transfer`, etc.).
 * **Strict Separation of Duties**: `gw-admin` accounts can access `/admin` only and are blocked from workspace tools; workspace roles are blocked from `/admin`.
 * **Brute-Force Login Rate Limiting**: Built-in sliding-window per-IP rate limiter ([rateLimiter.js](gateway/src/middleware/rateLimiter.js)) protects `POST /login` and `POST /admin/login` against credential stuffing (default: `10` failed attempts per `60` seconds → HTTP `429 Too Many Requests`, configurable via `LOGIN_RATE_LIMIT_MAX_ATTEMPTS` and `LOGIN_RATE_LIMIT_WINDOW_MS`).
+* **Persistent Application & Exception Logging**: Rotating runtime and exception log files (`/opt/ibmi-web-console/logs/app.log` and `error.log`, `10 MB × 5` backups) capture all warnings, errors, Express 500 stack traces, `unhandledRejection`, and fatal `uncaughtException` events alongside `journald` ([appLogger.js](gateway/src/services/appLogger.js)).
 
 ### 4. Least-Privilege Non-Root Execution
 * The Node.js gateway service runs as a dedicated **non-root Linux user** (`gateway_admin_user`, default `gwadmin`, member of `gw-admin`) provisioned via Terraform variables — **never as `root`**.
@@ -279,7 +280,7 @@ npm install
 npm test
 ```
 
-All services (`AuthConfigService`, `OidcService`, `RbacService`, `LparRegistry`, `ToolRegistry`, `SandboxManager`, `RateLimiter`, `UpdateChecker`, `ssl`, and `vncBridge`) are covered by Node.js's built-in test runner (`node --test`).
+All services (`AppLogger`, `AuthConfigService`, `OidcService`, `RbacService`, `LparRegistry`, `ToolRegistry`, `SandboxManager`, `RateLimiter`, `UpdateChecker`, `ssl`, and `vncBridge`) are covered by Node.js's built-in test runner (`node --test`).
 
 ---
 

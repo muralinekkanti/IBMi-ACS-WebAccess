@@ -5,6 +5,7 @@ const authRoutes = require('./routes/authRoutes');
 const adminRoutes = require('./routes/adminRoutes');
 const portalRoutes = require('./routes/portalRoutes');
 const proxyRoutes = require('./routes/proxyRoutes');
+const appLogger = require('./services/appLogger');
 
 function createApp() {
   const app = express();
@@ -42,6 +43,9 @@ function createApp() {
 
   // 5. Dynamic Reverse Proxy Routes (entitlement-enforced)
   app.use(proxyRoutes);
+
+  // 6. Centralized Express Exception Handler (logs full stack traces to error.log / app.log)
+  app.use(appLogger.expressErrorHandler());
 
   return app;
 }

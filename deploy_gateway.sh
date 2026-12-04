@@ -213,8 +213,8 @@ SUDO_EOF
 chmod 440 /etc/sudoers.d/ibmi-web-gateway
 visudo -cf /etc/sudoers.d/ibmi-web-gateway
 
-# 5. Extract new modular gateway into /opt/ibmi-web-console (preserving cert.pem, key.pem, config.json, audit.log, roles.json, tools.json)
-mkdir -p /opt/ibmi-web-console
+# 5. Extract new modular gateway into /opt/ibmi-web-console (preserving cert.pem, key.pem, config.json, audit.log, roles.json, tools.json, logs/)
+mkdir -p /opt/ibmi-web-console /opt/ibmi-web-console/logs
 rm -rf /opt/ibmi-web-console/src /opt/ibmi-web-console/public /opt/ibmi-web-console/catalog /opt/ibmi-web-console/tests
 tar -xzf /tmp/gateway-bundle.tar.gz -C /opt/ibmi-web-console
 rm -f /tmp/gateway-bundle.tar.gz
@@ -273,6 +273,7 @@ fi
 chown -R "$GATEWAY_ADMIN_USER:gw-admin" /opt/ibmi-web-console
 chown -R root:root /opt/ibmi-web-console/catalog
 chmod 755 /opt/ibmi-web-console
+chmod 750 /opt/ibmi-web-console/logs 2>/dev/null || true
 chmod 600 /opt/ibmi-web-console/key.pem /opt/ibmi-web-console/auth.json 2>/dev/null || true
 chmod 644 /opt/ibmi-web-console/roles.json /opt/ibmi-web-console/lpars.json /opt/ibmi-web-console/tools.json /opt/ibmi-web-console/config.json 2>/dev/null || true
 

@@ -80,3 +80,13 @@ Running **Node.js v24** linked against **OpenSSL 3.5+** on IBM Power (`ppc64le`)
 1. Place the gateway LPAR behind your corporate **internal DNS** and **TLS-terminating Load Balancer / PQC Reverse Proxy** (e.g., **IBM Quantum Safe Remediator Adaptive Proxy**, F5, or NGINX/HAProxy with OpenSSL 3.5+) or install a corporate CA-signed certificate at `/opt/ibmi-web-console/cert.pem` and `/opt/ibmi-web-console/key.pem`.
 2. Keep `enable_public_ip = false` (default) in Terraform and restrict firewall rules so only your corporate Load Balancer / Transit Gateway / VPN subnet can reach ports `443` / `8080`.
 3. Keep all IBM i LPARs strictly on the private PowerVS subnet with zero public IP exposure.
+
+---
+
+## 6. Application, Exception & Audit Logging
+
+* **Application & Exception Logs (`AppLogger`)**: [appLogger.js](../gateway/src/services/appLogger.js) mirrors runtime stdout/stderr (`journald`) into persistent, size-rotated log files owned by `gwadmin:gw-admin` (`chmod 750` directory, `chmod 640` files):
+  * `/opt/ibmi-web-console/logs/app.log` — all `INFO`, `WARN`, `ERROR`, and `FATAL` runtime events with ISO-8601 timestamps.
+  * `/opt/ibmi-web-console/logs/error.log` — `WARN`, `ERROR`, and `FATAL` entries only, including full JavaScript stack traces from the centralized Express error middleware, `unhandledRejection`, and `uncaughtException` handlers.
+  * **Rotation**: Configurable via `LOG_DIR`, `LOG_MAX_SIZE_MB` (default `10` MB), and `LOG_MAX_FILES` (default `5` rotated backups).
+* **Security Audit Log (`AuditLogger`)**: `/opt/ibmi-web-console/audit.log` persists JSONL security events (logins, failed auth, session revocations, role/LPAR/SSO changes, and catalog upgrades), also viewable in `/admin` → **Audit Logs**.
